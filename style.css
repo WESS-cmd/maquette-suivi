@@ -708,3 +708,4 @@ tr.e4-gr td{background:var(--gr-bg)}tr.e4-gr td:first-child::before{background:v
 .day-today,.day-cal{align-self:center;flex:0 0 auto;white-space:nowrap}
 .days{overflow:visible}.days .day{flex:1 1 0;min-width:0}.days .day[data-d=all]{flex:0 0 74px}.days .day .d2{white-space:nowrap}.days .day .d3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:900px){.days{overflow-x:auto}.days .day{flex:0 0 76px}}
+.bd-btn{font-size:12px;margin-left:4px}.bd-ed{display:inline-flex;gap:6px;align-items:center;margin-left:4px}.bd-ed .fld{width:200px;padding:4px 8px;font-size:12.5px}

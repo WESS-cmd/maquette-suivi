@@ -690,14 +690,14 @@
 
     if (tab === "reliv") {
       const f = state.rlNew === id;
-      html = `<div class="sec">${H("↻", "Envoi initial, relivraisons et retours", (() => { const a = x.reliv.filter(r => !isRet(r)).length, b = x.reliv.filter(isRet).length; return [a ? a + " relivraison" + (a > 1 ? "s" : "") : "", b ? b + " retour" + (b > 1 ? "s" : "") : ""].filter(Boolean).join(" · "); })())}
+      html = `<div class="sec">${H("↻", "Envoi initial, relivraisons et retours", (() => { const a = x.reliv.filter(r => !isRet(r) && !isRe(r)).length, b = x.reliv.filter(isRet).length, c = x.reliv.filter(isRe).length; return [a ? a + " relivraison" + (a > 1 ? "s" : "") : "", b ? b + " retour" + (b > 1 ? "s" : "") : "", c ? c + " réétiquetage" + (c > 1 ? "s" : "") : ""].filter(Boolean).join(" · "); })())}
         <div class="muted" style="font-size:12.5px;margin-bottom:10px">Les relivraisons et les retours restent regroupés avec l'envoi initial : même fiche, même ligne dans la liste, une seule facturation.</div>
         <div class="chain">
           <div class="ch-i ch-0"><span class="ch-dot"></span><div><div class="ch-h"><b>Envoi initial</b> <span class="mono">${esc(e.bord)}</span> ${cb(e.carrier, "sm")}</div>
             <div class="ch-d">Ramassé le ${fmtD(e.ramasse)} · ${esc(e.dep.ville)} → ${esc(e.liv.ville)} · ${e.colis} colis · ${esc(e.poids)}${x.reliv.length ? isRe(x.reliv[0]) ? ` · <span style="color:#0e7490">réétiqueté par ${esc(e.carrier)} en agence, nouveau n° ${esc(x.reliv[0].bord)}</span>` : ` · <span class="c-crit">livraison non aboutie : ${esc(x.reliv[0].motif.charAt(0).toLowerCase() + x.reliv[0].motif.slice(1))}</span>` : ""}</div></div></div>
           ${x.reliv.map((r, i) => { const st = rlSt(r);
             return `<div class="ch-i ${isRet(r) ? "ch-ret" : ""}"><span class="ch-dot ${st[1]}"></span><div style="flex:1">
-              <div class="ch-h"><b>${isRe(r) ? "Réétiquetage " + esc(e.carrier) : rlName(r)}</b> <span class="mono">${r.bord ? esc(r.bord) : "même bordereau"}</span> <span class="rlv-s ${st[1]}">${st[0]}</span></div>
+              <div class="ch-h"><b>${isRe(r) ? "Réétiquetage " + esc(e.carrier) : rlName(r)}</b> ${state.bordEdit === id + ":" + i ? `<span class="bd-ed"><input class="fld mono" id="bd-in" value="${esc(r.bord || "")}" placeholder="${isRe(r) ? "Nouveau n° (obligatoire)" : "Vide = même n° que l'envoi"}"><button class="btn sm primary" id="bd-ok" data-i="${i}">OK</button><button class="link" id="bd-no">✕</button></span>` : `<span class="mono">${r.bord ? esc(r.bord) : "même bordereau"}</span>${lk ? "" : ` <button class="link bd-btn" data-bde="${i}" title="${r.bord ? "Modifier le n° d'expédition" : "Ajouter un n° d'expédition"}">${r.bord ? "✎ Modifier le n°" : "+ Ajouter un n°"}</button>`}`} <span class="rlv-s ${st[1]}">${st[0]}</span></div>
               <div class="ch-d">${esc(r.motif)} · ${r.adr ? esc(r.adr) : "même adresse"} · créé${rlFem(r)} par ${avatar(r.by)} ${esc(shortN(r.by))} le ${r.d}</div>
               <div class="rf">
                 <span class="rf-l">Facturation</span>
@@ -861,6 +861,17 @@
       x.options.forEach(o => { if (!takenR(x, r).includes(okey(o.l))) { r.opts.push({ l: o.l, p: o.p, q: o.q || 1, by: ME, d: nowS(), note: "Reprise de l'envoi initial" }); n++; } });
       logx(x, `${rlName(r)} : ${n} option(s) reprise(s) de l'envoi initial`); toast(n ? `${n} option(s) reprise(s) sur ${isRet(r) ? "le retour" : "la relivraison"} ${r.n}` : "Options déjà reprises"); re(); });
     $$("[data-rorm]").forEach(b => b.onclick = () => { if (guard(x)) return; const [i, j] = b.dataset.rorm.split(":").map(Number), r = x.reliv[i], o = r.opts.splice(j, 1)[0]; logx(x, `${rlName(r)} : option retirée — ${o.l}`); re(); });
+    $$("[data-bde]").forEach(b => b.onclick = () => { if (guard(x)) return; state.bordEdit = id + ":" + b.dataset.bde; re(); setTimeout(() => { const i = $("#bd-in"); i && i.focus(); }, 0); });
+    if ($("#bd-no")) $("#bd-no").onclick = () => { state.bordEdit = null; re(); };
+    if ($("#bd-in")) $("#bd-in").onkeydown = ev => { if (ev.key === "Enter") $("#bd-ok").click(); if (ev.key === "Escape") { ev.stopPropagation(); $("#bd-no").click(); } };
+    if ($("#bd-ok")) $("#bd-ok").onclick = () => { const r = x.reliv[+$("#bd-ok").dataset.i], v = $("#bd-in").value.trim().replace(/\s+/g, "");
+      if (!v && isRe(r)) return toast("Un réétiquetage a forcément un nouveau n°");
+      if (v && (v === e.bord || x.reliv.some(y => y !== r && y.bord === v))) return toast("Ce n° est déjà utilisé sur cet envoi");
+      if (v && sameNo(r) && !isRe(r) && r.opts.length) { /* passe sur un n° propre : rien à dédoublonner */ }
+      if (!v && r.opts.some(o => takenEnv(x, r).includes(okey(o.l)))) return toast("Impossible de revenir au même n° : une option serait en double sur le bordereau " + e.bord);
+      const old = r.bord; r.bord = v || null; state.bordEdit = null;
+      logx(x, `${rlName(r)} : n° d'expédition ${old ? (v ? "modifié " + old + " → " + v : "retiré (" + old + "), retour au même n°") : "ajouté " + v}`);
+      toast(v ? `N° ${v} ${old ? "enregistré" : "ajouté"} sur ${rlName(r).toLowerCase()}` : "Retour au même n° que l'envoi"); re(); };
     if ($("#rl-new")) $("#rl-new").onclick = () => { state.rlNew = id; state.rlKind = "reliv"; openEnvoi(id, "reliv"); };
     if ($("#rt-new")) $("#rt-new").onclick = () => { state.rlNew = id; state.rlKind = "retour"; openEnvoi(id, "reliv"); };
     if ($("#rl-no")) $("#rl-no").onclick = () => { state.rlNew = null; openEnvoi(id, "reliv"); };
